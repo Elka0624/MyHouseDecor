@@ -1,9 +1,21 @@
 # Deploy: backend → Railway, frontend → Vercel
 
-Ikkala servis alohida domenda ishlaydi, shuning uchun sozlashda uchta narsa
-bir-biriga mos bo'lishi shart: **CORS ro'yxati**, **cookie rejimi** va
-**`VITE_API_URL`**. Biri noto'g'ri bo'lsa login 200 qaytaradi-yu, foydalanuvchi
-login sahifasiga qaytariladi.
+Brauzer API ga **to'g'ridan-to'g'ri murojaat qilmaydi**: so'rovlar Vercel
+domenidagi `/api` orqali o'tib, u yerdan Railway'ga uzatiladi
+(`client/vercel.json` → `rewrites`).
+
+Buning sababi cookie. To'g'ridan-to'g'ri ulanishda frontend va backend turli
+saytlarda bo'lib, sessiya cookie'si brauzer uchun **uchinchi tomon cookie'si**
+hisoblanadi — Safari va iOS uni har doim, Brave/Firefox/Chrome esa sozlamaga
+qarab bloklaydi. Natijasi chalg'ituvchi bo'ladi: login 200 qaytaradi va
+foydalanuvchi kirgandek ko'rinadi, lekin keyingi har bir so'rov 401 beradi.
+
+Proxy orqali cookie o'sha saytning o'ziniki bo'ladi, ya'ni hech qanday brauzer
+uni bloklamaydi, `HttpOnly` himoyasi saqlanadi va CORS umuman kerak bo'lmaydi.
+
+> `vercel.json` dagi manzil qo'lda yozilgan — Vercel `rewrites` ichida muhit
+> o'zgaruvchilarini qo'llab-quvvatlamaydi. **Railway domenini o'zgartirsangiz,
+> o'sha faylni ham yangilang.**
 
 ---
 
@@ -94,14 +106,18 @@ https://<servis>.up.railway.app/api/health
 1. Vercel → **Add New Project** → shu repo.
 2. **Root Directory:** `client`. Framework `Vite` deb aniqlanadi, qolgan
    sozlamalar `client/vercel.json` dan olinadi.
-3. **Environment Variables** → Production (va Preview) uchun:
+3. **Environment Variables:**
 
    ```
-   VITE_API_URL = https://<servis>.up.railway.app/api
+   VITE_API_URL = /api
    ```
 
-   Oxiridagi `/api` shart, oxirida `/` bo'lmasin.
-4. Deploy.
+   Bu o'zgaruvchini butunlay o'chirib tashlasangiz ham bo'ladi — `client.js`
+   da standart qiymati aynan `/api`. To'liq manzil (`https://...railway.app/api`)
+   **yozmang**: u proxy'ni chetlab o'tadi va cookie muammosi qaytadi.
+4. `client/vercel.json` dagi `rewrites` manzili sizning Railway domeningizga
+   mos ekanini tekshiring.
+5. Deploy.
 
 `VITE_API_URL` build paytida bundle ichiga yoziladi — keyinchalik
 o'zgartirsangiz, **qayta deploy qilish kerak**.
@@ -110,14 +126,26 @@ o'zgartirsangiz, **qayta deploy qilish kerak**.
 
 ## 3. Yakuniy bog'lash
 
-Vercel domeni ma'lum bo'lgach, Railway'dagi `CLIENT_ORIGIN` ni yangilang:
+Proxy orqali kelgan so'rovlar brauzer uchun bir xil saytdan chiqadi, shuning
+uchun cookie'ga endi `SameSite=None` kerak emas. Railway'da:
 
 ```
-https://myhouse.vercel.app,https://*.vercel.app
+COOKIE_SAMESITE=lax
 ```
 
-Ikkinchi yozuv preview deploy'lar uchun. Preview'lar kerak bo'lmasa, uni
-tashlab yuboring — ro'yxat qanchalik tor bo'lsa, shunchalik yaxshi.
+`lax` — CSRF hujumlariga qarshi haqiqiy himoya; `none` esa hech qanday himoya
+bermaydi va u faqat to'g'ridan-to'g'ri (proxy'siz) ulanish uchun kerak edi.
+
+`CLIENT_ORIGIN` ni ham qoldiring:
+
+```
+CLIENT_ORIGIN=https://my-house-decor.vercel.app,https://*.vercel.app
+```
+
+Proxy orqali kelgan so'rovlarda `Origin` sarlavhasi bo'lmaydi va CORS
+tekshiruvi ishlamaydi, lekin bu qiymat serverga deploy turini bildiradi
+(`app.js` client/dist haqidagi ortiqcha ogohlantirishni shunga qarab
+o'chiradi).
 
 Railway o'zgaruvchi o'zgarganda servisni avtomatik qayta ishga tushiradi.
 
@@ -165,10 +193,13 @@ railway run npm run backup
 
 ## Tez-tez uchraydigan xatolar
 
-**Login 200 qaytaradi, lekin sahifa qayta login so'raydi.**
-Cookie saqlanmayapti. `COOKIE_SECURE=true` va `COOKIE_SAMESITE=none`
-ekanini tekshiring — alohida domenlarda `lax` cookie brauzer tomonidan
-umuman yuborilmaydi.
+**Login o'tadi, lekin keyin "Tizimga kirish talab qilinadi" chiqadi.**
+**Ayniqsa boshqa qurilmada yoki iPhone'da.** Brauzer sessiya cookie'sini
+uchinchi tomon cookie'si deb bloklagan. Demak so'rovlar proxy'ni chetlab
+o'tib, to'g'ridan-to'g'ri Railway'ga ketyapti. Vercel'da `VITE_API_URL`
+qiymati `/api` ekanini (to'liq railway manzili **emas**) va
+`client/vercel.json` da `/api/:path*` rewrite'i borligini tekshiring.
+O'zgartirgandan keyin Vercel'ni qayta deploy qilish shart.
 
 **Brauzer konsolida CORS xatosi.**
 `CLIENT_ORIGIN` dagi manzil brauzerdagi manzil bilan aynan bir xil
