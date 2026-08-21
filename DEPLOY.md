@@ -12,8 +12,26 @@ login sahifasiga qaytariladi.
 ### 1.1 Servis yaratish
 
 1. Railway → **New Project** → **Deploy from GitHub repo** → shu repo.
-2. Servis sozlamalarida **Root Directory** ni `server` qilib belgilang.
-   Build/start buyruqlari `server/railway.json` dan olinadi.
+2. Servis → **Settings** → **Source** → **Root Directory** ni `server` qilib
+   belgilang.
+
+> **Buni o'tkazib yubormang.** Root Directory bo'sh qolsa, Railway repo
+> ildizidagi `package.json` ni topadi va uning `build` skripti frontend'ni
+> qurishga urinadi:
+>
+> ```
+> > vite build
+> sh: 1: vite: not found
+> exit code: 127
+> ```
+>
+> `vite` — `client` ning devDependency'si, `NODE_ENV=production` da esa
+> devDependency'lar o'rnatilmaydi. Bundan tashqari backend'ga frontend
+> build'i umuman kerak emas — u Vercel'da turadi.
+
+Root Directory to'g'ri bo'lsa, Railway `server/package.json` ni ko'radi (unda
+`build` skripti yo'q) va `server/railway.json` dagi `npm run start` bilan ishga
+tushadi.
 
 ### 1.2 Volume — buni o'tkazib yubormang
 
@@ -163,6 +181,9 @@ qilinmagan.
 **Deploy'dan keyin baza bo'shab qoladi.**
 Volume ulanmagan yoki `DB_PATH` Volume mount path'idan tashqarida
 (`/data/...` bo'lishi shart).
+
+**Railway build'i `vite: not found` (exit code 127) bilan yiqilmoqda.**
+Root Directory `server` emas. 1.1-bo'limga qarang.
 
 **Barcha foydalanuvchilar login urinishida bloklanmoqda.**
 `TRUST_PROXY=true` qo'yilmagan — proxy ortida hamma so'rov bitta IP dan

@@ -86,7 +86,11 @@ export function createApp() {
     app.get('*', (req, res) => {
       res.sendFile(path.join(CLIENT_DIST, 'index.html'));
     });
-  } else if (process.env.NODE_ENV === 'production') {
+  } else if (process.env.NODE_ENV === 'production' && !process.env.CLIENT_ORIGIN) {
+    // A split deployment (UI on Vercel, API on Railway) has no client/dist
+    // next to the server and that is correct, so the warning would only send
+    // the reader looking for a build that was never meant to be there.
+    // CLIENT_ORIGIN being set is what distinguishes the two setups.
     console.warn(
       `[ogohlantirish] client/dist topilmadi (${CLIENT_DIST}). Avval "npm run build" ni bajaring.`
     );
