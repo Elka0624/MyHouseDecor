@@ -220,4 +220,57 @@ router.delete(
   })
 );
 
+/**
+ * VAQTINCHALIK — bir martalik tuzatish, ishlatilgandan keyin o'chiriladi.
+ *
+ * 2026-11-12 da 34 va 35 ID li sotuvlar mahsulot narxi hali 600 so'm deb
+ * turganda kiritilgan; narx 10 daqiqa keyin 600 000 ga to'g'rilangan, lekin
+ * sotuv yozuvi eski summani saqlab qolgan. final_amount ni qo'lda o'zgartirish
+ * uchun boshqa yo'l yo'q, shuning uchun shu endpoint.
+ *
+ * Ombor qoldig'iga tegmaydi — faqat summa tuzatiladi.
+ */
+router.post(
+  '/fix-amounts-20261112',
+  requireRole('admin'),
+  asyncHandler((req, res) => {
+    // Kutilgan holat: shu ID lar, shu eski summa. Mos kelmasa — hech narsa
+    // o'zgartirilmaydi, aks holda allaqachon to'g'rilangan yozuvni buzib
+    // yuborish xavfi bor.
+    const EXPECTED = [
+      { id: 34, from: 600, to: 600000 },
+      { id: 35, from: 1200, to: 1200000 },
+    ];
+
+    const report = [];
+    const tx = db.transaction(() => {
+      for (const e of EXPECTED) {
+        const sale = db.prepare('SELECT * FROM sales WHERE id = ?').get(e.id);
+        if (!sale) {
+          report.push({ id: e.id, ok: false, reason: 'topilmadi' });
+          continue;
+        }
+        if (sale.final_amount !== e.from) {
+          report.push({
+            id: e.id,
+            ok: false,
+            reason: `summa ${e.from} emas, ${sale.final_amount} — tegilmadi`,
+          });
+          continue;
+        }
+        db.prepare('UPDATE sales SET final_amount = ? WHERE id = ?').run(e.to, e.id);
+        report.push({ id: e.id, ok: true, from: e.from, to: e.to });
+      }
+    });
+    tx();
+
+    const rows = db
+      .prepare(`${SELECT_SALE} WHERE s.id IN (34, 35) ORDER BY s.id`)
+      .all()
+      .map((r) => ({ id: r.id, product_name: r.product_name, quantity: r.quantity, final_amount: r.final_amount }));
+
+    res.json({ report, rows });
+  })
+);
+
 export default router;
