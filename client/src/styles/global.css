@@ -200,6 +200,25 @@ input, select, textarea { font-family: inherit; font-size: inherit; color: inher
   font-weight: 600;
 }
 
+/*
+ * Ogohlantirish (xato emas): amal taqiqlanmaydi, lekin e'tibor talab qiladi —
+ * masalan sotish narxi tannarxdan past bo'lsa. Chap chegara xatodan ajratib
+ * turadi, chunki ikkisi ham qizil gammada.
+ */
+.warn-banner {
+  background: var(--negative-soft);
+  color: var(--negative);
+  border-left: 3px solid var(--negative);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.warn-banner strong { font-weight: 700; }
+
 /* ---------- Table ---------- */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; min-width: 560px; }
@@ -490,7 +509,15 @@ tbody tr:hover { background: var(--surface-2); }
     background: var(--surface);
     border-top: 1px solid var(--border);
     padding: 6px var(--space-2) calc(6px + env(safe-area-inset-bottom));
-    position: sticky;
+    /*
+     * `fixed`, not `sticky`. A sticky element only sticks inside its own
+     * scrolling ancestor: on a short page (an empty Harajatlar list) the nav
+     * reached the end of .main-col and froze there — halfway up the screen —
+     * instead of staying at the bottom edge of the viewport.
+     */
+    position: fixed;
+    left: 0;
+    right: 0;
     bottom: 0;
     z-index: 20;
   }
@@ -507,7 +534,21 @@ tbody tr:hover { background: var(--surface-2); }
     min-width: 56px;
   }
   .bottom-nav-item.active { color: var(--accent); background: var(--accent-soft); }
-  .main-col { padding-bottom: 0; }
+
+  /* Toasts would otherwise appear behind the fixed nav. */
+  .toast-stack {
+    bottom: calc(64px + var(--space-3) + env(safe-area-inset-bottom));
+    left: var(--space-3);
+    right: var(--space-3);
+    max-width: none;
+  }
+
+  /*
+   * A fixed nav is out of the flow, so the page must reserve room for it —
+   * otherwise the last table row and the "Mahsulot qo'shish" button sit
+   * underneath it and cannot be tapped.
+   */
+  .main-col { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
 }
 
 @media (min-width: 901px) {

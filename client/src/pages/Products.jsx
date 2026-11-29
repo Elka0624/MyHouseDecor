@@ -32,6 +32,8 @@ export default function Products() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [formError, setFormError] = useState('');
+  // Zarariga sotish ogohlantirishi ko'rsatilgandan keyin ikkinchi bosishda saqlanadi.
+  const [lossConfirmed, setLossConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -75,6 +77,7 @@ export default function Products() {
     setEditing(null);
     setForm(emptyForm);
     setFormError('');
+    setLossConfirmed(false);
     setModalOpen(true);
   };
 
@@ -87,6 +90,7 @@ export default function Products() {
       stock: String(p.stock),
     });
     setFormError('');
+    setLossConfirmed(false);
     setModalOpen(true);
   };
 
@@ -102,6 +106,27 @@ export default function Products() {
     return toSom(entered);
   };
 
+  /*
+   * Zarar bilan sotish ogohlantirishi. Sotish narxi tannarxdan past bo'lsa
+   * odatda nol tushib qolgan bo'ladi — 2026-11-12 da aynan shunday bo'lib,
+   * 600 000 so'mlik mahsulot 600 so'mga sotilgan. Taqiqlamaydi (chegirma yoki
+   * zarariga sotish haqiqatda ham bo'ladi), faqat tasdiq so'raydi.
+   */
+  const lossWarning = useMemo(() => {
+    const cost = toSom(form.cost_price);
+    const sale = toSom(form.sale_price);
+    if (!form.cost_price || !form.sale_price) return null;
+    if (Number.isNaN(cost) || Number.isNaN(sale) || cost <= 0) return null;
+    if (sale >= cost) return null;
+    return {
+      cost,
+      sale,
+      loss: cost - sale,
+      // Nol tushib qolganini alohida aytamiz: eng ko'p uchraydigan xato.
+      looksLikeTypo: sale > 0 && cost / sale >= 100,
+    };
+  }, [form.cost_price, form.sale_price, toSom]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -114,6 +139,16 @@ export default function Products() {
     if (!payload.name) return setFormError("Mahsulot nomini kiriting.");
     if (Number.isNaN(payload.cost_price) || Number.isNaN(payload.sale_price) || Number.isNaN(payload.stock)) {
       return setFormError('Narx va qoldiq raqam boʻlishi kerak.');
+    }
+    if (lossWarning && !lossConfirmed) {
+      setFormError(
+        `Sotish narxi (${money(payload.sale_price)}) kelgan narxdan (${money(payload.cost_price)}) past — ` +
+          `har bir donada ${money(lossWarning.loss)} zarar.` +
+          (lossWarning.looksLikeTypo ? ' Nol tushib qolmadimi?' : '') +
+          ' Shunday bo\'lsa, "Saqlash" ni yana bosing.'
+      );
+      setLossConfirmed(true);
+      return undefined;
     }
     setSaving(true);
     try {
@@ -319,7 +354,10 @@ export default function Products() {
                   min="0"
                   step={step}
                   value={form.cost_price}
-                  onChange={(e) => setForm({ ...form, cost_price: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, cost_price: e.target.value });
+                    setLossConfirmed(false);
+                  }}
                 />
               </div>
               <div className="field">
@@ -330,7 +368,10 @@ export default function Products() {
                   min="0"
                   step={step}
                   value={form.sale_price}
-                  onChange={(e) => setForm({ ...form, sale_price: e.target.value })}
+                  onChange={(e) => {
+                    setForm({ ...form, sale_price: e.target.value });
+                    setLossConfirmed(false);
+                  }}
                 />
               </div>
               <div className="field">
@@ -344,6 +385,20 @@ export default function Products() {
                 />
               </div>
             </div>
+            {lossWarning && (
+              <div className="warn-banner">
+                <strong>
+                  {lossWarning.looksLikeTypo
+                    ? "Narxda nol tushib qolmadimi?"
+                    : "Bu mahsulot zarariga sotiladi"}
+                </strong>
+                <div>
+                  Sotish narxi {money(lossWarning.sale)} — kelgan narx{' '}
+                  {money(lossWarning.cost)} dan past. Har bir donada{' '}
+                  <strong>{money(lossWarning.loss)} zarar</strong>.
+                </div>
+              </div>
+            )}
           </form>
         </Modal>
       )}
