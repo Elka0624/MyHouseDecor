@@ -4,7 +4,16 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useCurrency, useSettings } from '../context/SettingsContext';
 import Modal from '../components/Modal';
-import { IconPlus, IconEdit, IconTrash, IconSearch, IconBox, IconDownload } from '../components/icons/Icons';
+import StatCard from '../components/StatCard';
+import {
+  IconPlus,
+  IconEdit,
+  IconTrash,
+  IconSearch,
+  IconBox,
+  IconDownload,
+  IconWallet,
+} from '../components/icons/Icons';
 import { formatPercent } from '../utils/format';
 
 const emptyForm = { name: '', cost_price: '', sale_price: '', stock: '' };
@@ -45,6 +54,22 @@ export default function Products() {
       (p) => p.name.toLowerCase().includes(q) || String(p.id).includes(q)
     );
   }, [products, query]);
+
+  // Ko'rinib turgan (filtrlangan) qatorlar bo'yicha jamilar: tur soni alohida,
+  // dona soni alohida — 224 tur va 388 dona bir xil narsa emas.
+  const totals = useMemo(
+    () =>
+      filtered.reduce(
+        (acc, p) => {
+          acc.units += p.stock;
+          acc.cost += p.cost_price * p.stock;
+          acc.sale += p.sale_price * p.stock;
+          return acc;
+        },
+        { units: 0, cost: 0, sale: 0 }
+      ),
+    [filtered]
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -165,8 +190,26 @@ export default function Products() {
           />
         </div>
         <div className="text-muted" style={{ fontSize: 13 }}>
-          Jami: {filtered.length} ta mahsulot
+          Jami: <strong>{filtered.length}</strong> tur · <strong>{totals.units}</strong> dona
         </div>
+      </div>
+
+      <div className="stat-grid">
+        <StatCard icon={IconBox} label="Mahsulot turi" value={`${filtered.length} ta`} delta="joriy holat" />
+        <StatCard icon={IconBox} label="Ombordagi dona" value={`${totals.units} dona`} delta="jami qoldiq" />
+        <StatCard
+          icon={IconWallet}
+          label="Ombor tannarxi"
+          value={money(totals.cost)}
+          delta="kelgan narx × qoldiq"
+        />
+        <StatCard
+          icon={IconWallet}
+          label="Sotilsa tushadi"
+          value={money(totals.sale)}
+          delta={`kutilgan foyda: ${money(totals.sale - totals.cost)}`}
+          deltaType="positive"
+        />
       </div>
 
       <div className="card">
@@ -187,6 +230,7 @@ export default function Products() {
                   <th>Sotish narxi</th>
                   <th>Marja</th>
                   <th>Qoldiq</th>
+                  <th>Ombor summasi</th>
                   {isAdmin && <th></th>}
                 </tr>
               </thead>
@@ -204,6 +248,7 @@ export default function Products() {
                         {p.stock} dona
                       </span>
                     </td>
+                    <td title="Kelgan narx × qoldiq">{money(p.cost_price * p.stock)}</td>
                     {isAdmin && (
                       <td>
                         <div className="flex gap-2">
@@ -223,6 +268,17 @@ export default function Products() {
                   </tr>
                 ))}
               </tbody>
+              <tfoot>
+                <tr style={{ fontWeight: 700 }}>
+                  <td>Jami: {filtered.length} tur</td>
+                  <td></td>
+                  <td></td>
+                  <td></td>
+                  <td>{totals.units} dona</td>
+                  <td>{money(totals.cost)}</td>
+                  {isAdmin && <td></td>}
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
